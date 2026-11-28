@@ -137,7 +137,7 @@
           </svg>
         </button>
 
-        <!-- Dynamic Chapter Index Popover (Only renders detected PNG chapters) -->
+        <!-- Dynamic Chapter Index Popover (Only renders detected JPEG chapters) -->
         <div
           id="chapter-dropdown"
           class="hidden absolute left-1/2 -translate-x-1/2 mt-2 w-64 bg-[#0C0C0C] border border-hairline shadow-2xl py-1 z-50 rounded-sm"
@@ -147,7 +147,7 @@
             <span id="chapter-count-badge" class="font-mono text-[10px] text-ash">01</span>
           </div>
           <div id="chapter-list-container" class="max-h-72 overflow-y-auto chapter-list-scroll divide-y divide-hairline/40">
-            <!-- Dynamically populated strictly with detected PNG files -->
+            <!-- Dynamically populated strictly with detected JPEG files -->
           </div>
         </div>
       </div>
@@ -274,7 +274,7 @@
           </p>
         </div>
 
-        <!-- Sober Editorial Notice if no PNG is present in the GitHub repository root -->
+        <!-- Sober Editorial Notice if no JPEG is present in the GitHub repository root -->
         <div id="empty-repo-notice" class="hidden border-x border-b border-hairline bg-charcoal px-6 sm:px-12 py-20 text-center">
           <p class="font-mono text-[11px] uppercase tracking-[0.25em] text-vermilion mb-3">
             CHAPTER 1 — EN ATTENTE DE PLANCHE
@@ -283,10 +283,10 @@
             Aucune planche détectée
           </h2>
           <p class="text-sm text-ash max-w-md mx-auto leading-relaxed">
-            Ajoutez le fichier <code class="font-mono text-paper bg-ink px-1.5 py-0.5 border border-hairline">lethal aventure.png</code> à la racine de votre dépôt GitHub Pages pour publier automatiquement le Chapter 1.
+            Ajoutez le fichier <code class="font-mono text-paper bg-ink px-1.5 py-0.5 border border-hairline">lethal aventure.jpg</code> (ou <code class="font-mono text-paper bg-ink px-1.5 py-0.5 border border-hairline">.jpeg</code>) à la racine de votre dépôt GitHub Pages pour publier automatiquement le Chapter 1.
           </p>
           <p class="font-mono text-[11px] text-ash/70 mt-4">
-            Les chapitres suivants (<span class="text-paper">lethal aventure2.png</span>, <span class="text-paper">lethal aventure3.png</span>…) apparaîtront automatiquement dès leur ajout.
+            Les chapitres suivants (<span class="text-paper">lethal aventure2.jpg</span>, <span class="text-paper">lethal aventure3.jpg</span>…) apparaîtront automatiquement dès leur ajout.
           </p>
         </div>
       </div>
@@ -338,10 +338,10 @@
               <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
             </svg>
             <span>Soutenir</span>
-            <span id="like-count" class="text-ash">128</span>
+            <span id="like-count" class="text-ash">0</span>
           </button>
 
-          <!-- Next Chapter Button (ONLY visible if next chapter PNG exists!) -->
+          <!-- Next Chapter Button (ONLY visible if next chapter JPEG exists!) -->
           <button
             id="next-chapter-btn"
             type="button"
@@ -387,7 +387,11 @@
     class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-charcoal border border-hairline font-mono text-xs text-paper opacity-0 pointer-events-none transition-opacity duration-200 rounded-sm"
   ></div>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
     (function () {
       // DOM References
       const topNav = document.getElementById('top-nav');
@@ -424,6 +428,41 @@
       const likeCountEl = document.getElementById('like-count');
       const statusToast = document.getElementById('status-toast');
 
+      // Shared Cloud Persistence (Firestore) + GitHub Pages Public Counter Fallback
+      const appId = typeof __app_id !== 'undefined' ? __app_id : 'lethal-aventure-webtoon';
+      const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+      const COUNTER_API_BASE = 'https://api.counterapi.dev/v1/lethal-aventure-official';
+
+      let db = null;
+      let currentUser = null;
+      let authReadyPromise = Promise.resolve(null);
+      let unsubscribeChapterLikes = null;
+      let isTogglingLike = false;
+
+      // Per-chapter real-time state
+      const chapterLikesState = new Map(); // chNum -> { count: number, userLiked: boolean }
+
+      if (firebaseConfig) {
+        try {
+          const app = initializeApp(firebaseConfig);
+          const auth = getAuth(app);
+          db = getFirestore(app);
+
+          authReadyPromise = (async () => {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+              const cred = await signInWithCustomToken(auth, __initial_auth_token);
+              currentUser = cred.user;
+            } else {
+              const cred = await signInAnonymously(auth);
+              currentUser = cred.user;
+            }
+            return currentUser;
+          })().catch(() => null);
+        } catch (err) {
+          db = null;
+        }
+      }
+
       // State
       const MAX_CHAPTERS = 100;
       const detectedChapters = new Map(); // chapterNumber -> { number, url, filename }
@@ -431,6 +470,16 @@
       let chapter1Resolved = false;
       let lastScrollY = window.scrollY;
       let toastTimeout = null;
+
+      // Shared Support / Likes State (starts at 0 and persists across readers)
+      let db = null;
+      let auth = null;
+      let currentUserId = null;
+      let sharedVotesUnsubscribe = null;
+      let currentChapterLikesCount = 0;
+      let currentUserHasLiked = false;
+      let likeMutationPending = false;
+      const appId = typeof __app_id !== 'undefined' ? __app_id : 'lethal-aventure-webtoon';
 
       // Read requested chapter from URL (?ch=2)
       const urlParams = new URLSearchParams(window.location.search);
@@ -470,22 +519,31 @@
         });
       }
 
-      // Probe Chapter 1: tries "lethal aventure.png" first, then "lethal aventure1.png" as fallback
-      async function detectChapter1() {
-        const primary = await probeImage('lethal aventure.png');
-        if (primary.ok) {
-          registerChapter(1, primary.url, primary.filename);
-          return true;
+      // Probe multiple candidate filenames in priority order (.jpg then .jpeg)
+      async function probeCandidates(candidates) {
+        for (const filename of candidates) {
+          const res = await probeImage(filename);
+          if (res.ok) return res;
         }
-        const fallback = await probeImage('lethal aventure1.png');
-        if (fallback.ok) {
-          registerChapter(1, fallback.url, fallback.filename);
+        return { ok: false };
+      }
+
+      // Probe Chapter 1: tries "lethal aventure.jpg", "lethal aventure.jpeg", "lethal aventure1.jpg", "lethal aventure1.jpeg"
+      async function detectChapter1() {
+        const match = await probeCandidates([
+          'lethal aventure.jpg',
+          'lethal aventure.jpeg',
+          'lethal aventure1.jpg',
+          'lethal aventure1.jpeg'
+        ]);
+        if (match.ok) {
+          registerChapter(1, match.url, match.filename);
           return true;
         }
         return false;
       }
 
-      // Register a confirmed chapter PNG and update UI immediately
+      // Register a confirmed chapter JPEG and update UI immediately
       function registerChapter(num, url, filename) {
         detectedChapters.set(num, { number: num, url, filename });
         renderChapterDropdown();
@@ -555,7 +613,7 @@
           prevChapterBtn.classList.remove('flex');
         }
 
-        // Next chapter button (only appears if next chapter PNG actually exists!)
+        // Next chapter button (only appears if next chapter JPEG actually exists!)
         if (nextNum !== null) {
           nextChapterBtn.classList.remove('hidden');
           nextChapterBtn.classList.add('flex');
@@ -594,7 +652,7 @@
           chapterImage.alt = `Lethal Aventure — Chapter ${activeChapter}`;
           chapterImage.classList.remove('hidden');
         } else if (chapter1Resolved && detectedChapters.size === 0) {
-          // Repository has no PNGs at all
+          // Repository has no JPEGs at all
           scanningState.classList.add('hidden');
           chapterImage.classList.add('hidden');
           emptyRepoNotice.classList.remove('hidden');
@@ -602,7 +660,7 @@
 
         renderChapterDropdown();
         updateFooterNavigation();
-        syncLikeStateForChapter(activeChapter);
+        subscribeToChapterLikes(activeChapter);
 
         if (shouldScrollTop) {
           window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -622,21 +680,17 @@
         if (num === 1) {
           url.searchParams.delete('ch');
         } else {
-          url.searchParams.set('ch', String(num));
-        }
-        window.history.replaceState({}, '', url);
-
-        renderActiveChapter(scrollTop);
-      };
-
-      // Scan Chapters 2..100 in parallel waves so GitHub Pages isn't flooded and results appear rapidly
+      // Scan Chapters 2..100 in parallel waves (.jpg priority, silent .jpeg fallback)
       async function scanRemainingChapters() {
         const WAVE_SIZE = 15;
         for (let start = 2; start <= MAX_CHAPTERS; start += WAVE_SIZE) {
           const batch = [];
           for (let i = start; i < start + WAVE_SIZE && i <= MAX_CHAPTERS; i++) {
             batch.push(
-              probeImage(`lethal aventure${i}.png`).then((res) => {
+              probeCandidates([
+                `lethal aventure${i}.jpg`,
+                `lethal aventure${i}.jpeg`
+              ]).then((res) => {
                 if (res.ok) {
                   registerChapter(i, res.url, res.filename);
                 }
@@ -656,9 +710,14 @@
         }
       }
 
-      // Boot sequence: resolve Chapter 1 immediately, then scan 2..100 in background
+      // Boot sequence: initialize cloud votes, resolve Chapter 1, then scan 2..100
       async function initReader() {
         renderChapterDropdown();
+        renderLikeButtonUI();
+        initSharedStorage().then(() => {
+          subscribeToChapterLikes(activeChapter);
+        });
+
         const hasCh1 = await detectChapter1();
         chapter1Resolved = true;
 
@@ -765,15 +824,30 @@
         }
       });
 
-      // Per-chapter LocalStorage Like / Appreciation State
-      function syncLikeStateForChapter(chNum) {
-        const storageKey = `lethal_aventure_ch${chNum}_liked`;
-        const liked = localStorage.getItem(storageKey) === 'true';
-        const baseCount = Math.max(24, 128 - (chNum - 1) * 7);
-        const count = liked ? baseCount + 1 : baseCount;
+      // Initialize Shared Cloud Storage (starts at 0, real-time sync across readers)
+      async function initSharedStorage() {
+        try {
+          if (typeof __firebase_config === 'undefined') return;
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const app = initializeApp(firebaseConfig);
+          db = getFirestore(app);
+          auth = getAuth(app);
 
-        likeCountEl.textContent = count;
-        if (liked) {
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+          currentUserId = auth.currentUser?.uid || null;
+        } catch (err) {
+          console.error('Erreur initialisation stockage:', err);
+        }
+      }
+
+      // Render current support count (0 by default) and active heart state
+      function renderLikeButtonUI() {
+        likeCountEl.textContent = String(currentChapterLikesCount);
+        if (currentUserHasLiked) {
           likeHeart.setAttribute('fill', '#D92B2B');
           likeHeart.classList.remove('text-ash');
           likeHeart.classList.add('text-vermilion');
@@ -786,12 +860,116 @@
         }
       }
 
-      likeBtn.addEventListener('click', () => {
-        const storageKey = `lethal_aventure_ch${activeChapter}_liked`;
-        const nextLiked = localStorage.getItem(storageKey) !== 'true';
-        localStorage.setItem(storageKey, String(nextLiked));
-        syncLikeStateForChapter(activeChapter);
-        showToast(nextLiked ? `Chapter ${activeChapter} soutenu` : 'Soutien retiré');
+      // Subscribe in real-time to shared votes for the active chapter
+      function subscribeToChapterLikes(chNum) {
+        if (sharedVotesUnsubscribe) {
+          sharedVotesUnsubscribe();
+          sharedVotesUnsubscribe = null;
+        }
+
+        currentChapterLikesCount = 0;
+        currentUserHasLiked = false;
+        renderLikeButtonUI();
+
+        if (db && currentUserId) {
+          const votesCol = collection(db, 'artifacts', appId, 'public', 'data', `chapter_${chNum}_supports`);
+          sharedVotesUnsubscribe = onSnapshot(
+            votesCol,
+            (snapshot) => {
+              currentChapterLikesCount = snapshot.size;
+              currentUserHasLiked = snapshot.docs.some((d) => d.id === currentUserId);
+              renderLikeButtonUI();
+            },
+            (err) => {
+              console.error('Erreur lecture des soutiens:', err);
+            }
+          );
+        } else {
+          // Public shared counter fallback for standalone GitHub Pages hosting
+          const ns = 'lethal-aventure-webtoon-v1';
+          const key = `chapter-${chNum}`;
+          const votedFlag = document.cookie.includes(`la_v_${chNum}=1`);
+          currentUserHasLiked = votedFlag;
+          renderLikeButtonUI();
+
+          fetch(`https://api.counterapi.dev/v1/${ns}/${key}`)
+            .then((r) => (r.ok ? r.json() : { count: 0 }))
+            .then((data) => {
+              currentChapterLikesCount = Math.max(0, Number(data.count) || 0);
+              renderLikeButtonUI();
+            })
+            .catch(() => {
+              currentChapterLikesCount = votedFlag ? 1 : 0;
+              renderLikeButtonUI();
+            });
+        }
+      }
+
+      // Toggle real persistent support vote (1 vote per reader per chapter)
+      likeBtn.addEventListener('click', async () => {
+        if (likeMutationPending) return;
+        likeMutationPending = true;
+
+        const nextLiked = !currentUserHasLiked;
+
+        if (db && currentUserId) {
+          // Optimistic UI update
+          currentUserHasLiked = nextLiked;
+          currentChapterLikesCount = Math.max(0, currentChapterLikesCount + (nextLiked ? 1 : -1));
+          renderLikeButtonUI();
+
+          try {
+            const voteDocRef = doc(
+              db,
+              'artifacts',
+              appId,
+              'public',
+              'data',
+              `chapter_${activeChapter}_supports`,
+              currentUserId
+            );
+            if (nextLiked) {
+              await setDoc(voteDocRef, {
+                chapter: activeChapter,
+                userId: currentUserId,
+                createdAt: Date.now()
+              });
+              showToast(`Chapter ${activeChapter} soutenu`);
+            } else {
+              await deleteDoc(voteDocRef);
+              showToast('Soutien retiré');
+            }
+          } catch (err) {
+            console.error('Erreur sauvegarde soutien:', err);
+            showToast('Impossible de sauvegarder le soutien');
+          } finally {
+            likeMutationPending = false;
+          }
+        } else {
+          // Standalone GitHub Pages shared counter fallback
+          const ns = 'lethal-aventure-webtoon-v1';
+          const key = `chapter-${activeChapter}`;
+          const endpoint = nextLiked ? 'up' : 'down';
+
+          currentUserHasLiked = nextLiked;
+          currentChapterLikesCount = Math.max(0, currentChapterLikesCount + (nextLiked ? 1 : -1));
+          document.cookie = `la_v_${activeChapter}=${nextLiked ? '1' : '0'}; max-age=31536000; path=/; SameSite=Lax`;
+          renderLikeButtonUI();
+
+          try {
+            const res = await fetch(`https://api.counterapi.dev/v1/${ns}/${key}/${endpoint}`);
+            if (res.ok) {
+              const data = await res.json();
+              currentChapterLikesCount = Math.max(0, Number(data.count) || 0);
+              renderLikeButtonUI();
+            }
+            showToast(nextLiked ? `Chapter ${activeChapter} soutenu` : 'Soutien retiré');
+          } catch (err) {
+            showToast(nextLiked ? `Chapter ${activeChapter} soutenu` : 'Soutien retiré');
+          } finally {
+            likeMutationPending = false;
+          }
+        }
       });
 
       // Start reader initialization
