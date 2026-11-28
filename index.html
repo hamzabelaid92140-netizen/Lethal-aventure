@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LETHAL AVENTURE — Chapter 1</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Syne', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            ink: '#050505',
+            charcoal: '#0C0C0C',
+            paper: '#F2F0EC',
+            ash: '#7A7874',
+            vermilion: '#D92B2B',
+            hairline: '#1C1C1F',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Base editorial surface & crisp scroll behavior */
+    :root {
+      --bg-reader: #050505;
+      --strip-width: 720px;
+    }
+
+    body {
+      background-color: var(--bg-reader);
+      color: #F2F0EC;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      transition: background-color 0.25s ease;
+    }
+
+    /* Auto-hiding header transition */
+    #top-nav {
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, opacity 0.25s ease;
+    }
+
+    #top-nav.nav-hidden {
+      transform: translateY(-100%);
+    }
+
+    /* Zen Mode hides all chrome */
+    body.zen-mode #top-nav,
+    body.zen-mode #zen-exit-pill {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    body.zen-mode #zen-exit-pill {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Strip container width control */
+    #reader-canvas {
+      width: 100%;
+      max-width: var(--strip-width);
+      transition: max-width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Seamless vertical comic image */
+    .comic-strip-img {
+      display: block;
+      width: 100%;
+      height: auto;
+      user-select: none;
+      -webkit-user-drag: none;
+      image-rendering: -webkit-optimize-contrast;
+    }
+
+    /* Custom subtle scrollbar for chapter index dropdown */
+    .chapter-list-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .chapter-list-scroll::-webkit-scrollbar-track {
+      background: #08080A;
+    }
+    .chapter-list-scroll::-webkit-scrollbar-thumb {
+      background: #27272E;
+    }
+
+    /* Subtle custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #08080A;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272E;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #D92B2B;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-vermilion selection:text-white">
+
+  <!-- TOP EDITORIAL NAVIGATION BAR (Auto-hides on scroll down) -->
+  <header id="top-nav" class="fixed top-0 left-0 right-0 z-50 bg-[#050505]/95 border-b border-hairline">
+    <div class="max-w-7xl mx-auto px-4 sm:px-8 h-14 flex items-center justify-between gap-4">
+      
+      <!-- Brand Identity -->
+      <a href="#top" onclick="event.preventDefault(); selectChapter(1, true);" class="flex items-center gap-3 group focus:outline-none">
+        <span class="inline-block w-1.5 h-5 bg-vermilion -skew-x-12 transition-transform duration-200 group-hover:scale-y-110"></span>
+        <span class="font-display font-extrabold tracking-tight text-sm sm:text-base uppercase text-paper">
+          Lethal Aventure
+        </span>
+      </a>
+
+      <!-- Center Chapter Indicator / Dropdown -->
+      <div class="relative">
+        <button
+          id="chapter-menu-btn"
+          type="button"
+          class="flex items-center gap-2.5 px-3 py-1.5 border border-hairline hover:border-neutral-600 text-xs font-mono uppercase tracking-wider text-paper transition-colors rounded-sm"
+          aria-expanded="false"
+        >
+          <span class="w-1.5 h-1.5 rounded-full bg-vermilion"></span>
+          <span id="current-chapter-label">CHAPTER 1</span>
+          <svg id="chapter-chevron" class="w-3.5 h-3.5 text-ash transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+
+        <!-- Dynamic Chapter Index Popover (Only renders detected PNG chapters) -->
+        <div
+          id="chapter-dropdown"
+          class="hidden absolute left-1/2 -translate-x-1/2 mt-2 w-64 bg-[#0C0C0C] border border-hairline shadow-2xl py-1 z-50 rounded-sm"
+        >
+          <div class="px-3 py-2 border-b border-hairline flex items-center justify-between">
+            <span class="font-mono text-[10px] uppercase tracking-widest text-ash">Chapitres disponibles</span>
+            <span id="chapter-count-badge" class="font-mono text-[10px] text-ash">01</span>
+          </div>
+          <div id="chapter-list-container" class="max-h-72 overflow-y-auto chapter-list-scroll divide-y divide-hairline/40">
+            <!-- Dynamically populated strictly with detected PNG files -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Reader Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Strip Width Toggle -->
+        <button
+          id="width-toggle-btn"
+          type="button"
+          title="Largeur de lecture (Touche W)"
+          class="px-2.5 py-1.5 border border-hairline hover:border-neutral-600 font-mono text-[11px] text-neutral-300 hover:text-paper transition-colors rounded-sm"
+        >
+          <span class="hidden sm:inline text-ash mr-1">LARG.</span><span id="width-label">720PX</span>
+        </button>
+
+        <!-- Background Contrast Toggle -->
+        <button
+          id="bg-toggle-btn"
+          type="button"
+          title="Contraste du fond (Noir encre / Papier sombre)"
+          class="p-1.5 border border-hairline hover:border-neutral-600 text-neutral-300 hover:text-paper transition-colors rounded-sm"
+          aria-label="Changer la luminosité du fond"
+        >
+          <svg id="bg-icon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"></path>
+          </svg>
+        </button>
+
+        <!-- Zen Fullscreen Reading Mode -->
+        <button
+          id="zen-toggle-btn"
+          type="button"
+          title="Mode lecture Zen (Touche F)"
+          class="p-1.5 border border-hairline hover:border-neutral-600 text-neutral-300 hover:text-paper transition-colors rounded-sm"
+          aria-label="Mode lecture sans distraction"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Razor-thin Reading Progress Bar -->
+    <div class="w-full h-[2px] bg-transparent">
+      <div id="reading-progress" class="h-full bg-vermilion w-0 transition-[width] duration-75 ease-out"></div>
+    </div>
+  </header>
+
+  <!-- Floating Exit Pill when in Zen Mode -->
+  <button
+    id="zen-exit-pill"
+    type="button"
+    onclick="toggleZenMode(false)"
+    class="fixed top-4 right-4 z-50 opacity-0 pointer-events-none px-3 py-1.5 bg-[#0C0C0C] border border-hairline hover:border-vermilion font-mono text-[11px] uppercase tracking-wider text-paper transition-all rounded-sm"
+  >
+    Quitter Zen [ESC / F]
+  </button>
+
+  <!-- MAIN EDITORIAL CONTENT -->
+  <main id="top" class="pt-14">
+
+    <!-- CHAPTER EDITORIAL TITLE HEADER -->
+    <section class="border-b border-hairline">
+      <div class="max-w-3xl mx-auto px-5 sm:px-8 py-14 sm:py-20">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div class="flex items-center gap-2.5 font-mono text-xs uppercase tracking-[0.2em] text-vermilion">
+            <span>SÉRIE ORIGINALE</span>
+            <span class="text-neutral-700">/</span>
+            <span class="text-ash">WEBTOON VERTICAL</span>
+          </div>
+          <div id="header-file-tag" class="font-mono text-xs text-ash uppercase">
+            ÉPISODE 01
+          </div>
+        </div>
+
+        <h1 id="hero-chapter-title" class="font-display font-extrabold text-4xl sm:text-6xl md:text-7xl tracking-tight uppercase text-paper leading-[0.95]">
+          CHAPTER 1
+        </h1>
+
+        <div class="mt-6 pt-6 border-t border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p id="hero-chapter-subtitle" class="text-sm sm:text-base font-medium text-paper">
+              Lethal Aventure — Épisode 01
+            </p>
+            <p class="font-mono text-xs text-ash mt-1">
+              Défilement continu vertical
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onclick="scrollToReader()"
+            class="self-start sm:self-auto inline-flex items-center gap-3 px-4 py-2.5 bg-paper text-ink hover:bg-vermilion hover:text-white font-mono text-xs font-bold uppercase tracking-wider transition-colors rounded-sm"
+          >
+            <span>Commencer la lecture</span>
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <polyline points="19 12 12 19 5 12"></polyline>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEAMLESS VERTICAL WEBTOON READER -->
+    <section id="reader-section" aria-label="Planche du chapitre" class="w-full flex flex-col items-center">
+      <div id="reader-canvas" class="mx-auto bg-ink shadow-[0_0_80px_rgba(0,0,0,0.85)]">
+        <!-- Active Chapter Vertical Strip -->
+        <img
+          id="chapter-image"
+          src=""
+          alt="Lethal Aventure — Chapter 1"
+          class="comic-strip-img hidden"
+        />
+
+        <!-- Minimal Initial Scanning Indicator (shown only before Ch 1 resolves) -->
+        <div id="scanning-state" class="border-x border-b border-hairline bg-charcoal px-6 py-20 text-center">
+          <div class="inline-block w-4 h-4 border border-ash border-t-vermilion rounded-full animate-spin mb-4"></div>
+          <p class="font-mono text-xs uppercase tracking-[0.2em] text-ash">
+            Vérification de la planche…
+          </p>
+        </div>
+
+        <!-- Sober Editorial Notice if no PNG is present in the GitHub repository root -->
+        <div id="empty-repo-notice" class="hidden border-x border-b border-hairline bg-charcoal px-6 sm:px-12 py-20 text-center">
+          <p class="font-mono text-[11px] uppercase tracking-[0.25em] text-vermilion mb-3">
+            CHAPTER 1 — EN ATTENTE DE PLANCHE
+          </p>
+          <h2 class="font-display font-extrabold text-2xl sm:text-3xl uppercase tracking-tight text-paper mb-4">
+            Aucune planche détectée
+          </h2>
+          <p class="text-sm text-ash max-w-md mx-auto leading-relaxed">
+            Ajoutez le fichier <code class="font-mono text-paper bg-ink px-1.5 py-0.5 border border-hairline">lethal aventure.png</code> à la racine de votre dépôt GitHub Pages pour publier automatiquement le Chapter 1.
+          </p>
+          <p class="font-mono text-[11px] text-ash/70 mt-4">
+            Les chapitres suivants (<span class="text-paper">lethal aventure2.png</span>, <span class="text-paper">lethal aventure3.png</span>…) apparaîtront automatiquement dès leur ajout.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- END OF CHAPTER EDITORIAL FOOTER -->
+    <footer class="border-t border-hairline mt-0">
+      <div class="max-w-3xl mx-auto px-5 sm:px-8 py-16 sm:py-24">
+        
+        <!-- Dynamic End Marker -->
+        <div class="flex items-center gap-4 mb-8">
+          <span class="h-px flex-1 bg-hairline"></span>
+          <span id="footer-end-marker" class="font-mono text-xs uppercase tracking-[0.25em] text-ash">
+            FIN DU CHAPTER 1 — À SUIVRE
+          </span>
+          <span class="h-px flex-1 bg-hairline"></span>
+        </div>
+
+        <div class="text-center mb-12">
+          <h2 class="font-display font-extrabold text-2xl sm:text-4xl uppercase tracking-tight text-paper">
+            LETHAL AVENTURE
+          </h2>
+          <p id="footer-thanks-text" class="font-mono text-xs text-ash mt-2">
+            Merci d'avoir lu le Chapter 1.
+          </p>
+        </div>
+
+        <!-- Reader Navigation & Actions Bar (Strictly adapts to detected chapters) -->
+        <div id="footer-actions-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3 border border-hairline p-3 bg-charcoal rounded-sm">
+          <!-- Previous Chapter (Hidden on Chapter 1 or if prev doesn't exist) -->
+          <button
+            id="prev-chapter-btn"
+            type="button"
+            class="hidden items-center justify-center gap-2 py-3 px-4 border border-hairline hover:border-paper text-xs font-mono uppercase tracking-wider text-paper transition-colors rounded-sm"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+            <span id="prev-chapter-label">Chapter 1</span>
+          </button>
+
+          <!-- Like / Applaud Counter -->
+          <button
+            id="like-btn"
+            type="button"
+            class="flex items-center justify-center gap-2.5 py-3 px-4 border border-hairline hover:border-vermilion text-xs font-mono uppercase tracking-wider text-paper transition-colors rounded-sm"
+          >
+            <svg id="like-heart" class="w-4 h-4 text-ash transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+            </svg>
+            <span>Soutenir</span>
+            <span id="like-count" class="text-ash">128</span>
+          </button>
+
+          <!-- Next Chapter Button (ONLY visible if next chapter PNG exists!) -->
+          <button
+            id="next-chapter-btn"
+            type="button"
+            class="hidden items-center justify-center gap-2 py-3 px-4 bg-vermilion text-white hover:bg-[#b82222] text-xs font-mono font-bold uppercase tracking-wider transition-colors rounded-sm"
+          >
+            <span id="next-chapter-label">Chapter 2</span>
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+
+          <!-- Back to Top -->
+          <button
+            id="back-to-top-btn"
+            type="button"
+            onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
+            class="flex items-center justify-center gap-2 py-3 px-4 bg-paper text-ink hover:bg-vermilion hover:text-white text-xs font-mono font-bold uppercase tracking-wider transition-colors rounded-sm"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <line x1="12" y1="19" x2="12" y2="5"></line>
+              <polyline points="5 12 12 5 19 12"></polyline>
+            </svg>
+            <span>Haut de page</span>
+          </button>
+        </div>
+
+        <!-- Subtle Keyboard Shortcuts Legend -->
+        <div class="mt-10 pt-6 border-t border-hairline flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-[11px] text-ash">
+          <span>© LETHAL AVENTURE — TOUS DROITS RÉSERVÉS</span>
+          <div class="flex items-center gap-4">
+            <span>[ESPACE] DÉFILER</span>
+            <span>[F] MODE ZEN</span>
+            <span>[W] LARGEUR</span>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Subtle Toast Notification (replaces alert) -->
+  <div
+    id="status-toast"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-charcoal border border-hairline font-mono text-xs text-paper opacity-0 pointer-events-none transition-opacity duration-200 rounded-sm"
+  ></div>
+
+  <script>
+    (function () {
+      // DOM References
+      const topNav = document.getElementById('top-nav');
+      const progressBar = document.getElementById('reading-progress');
+      const chapterMenuBtn = document.getElementById('chapter-menu-btn');
+      const chapterChevron = document.getElementById('chapter-chevron');
+      const chapterDropdown = document.getElementById('chapter-dropdown');
+      const chapterListContainer = document.getElementById('chapter-list-container');
+      const chapterCountBadge = document.getElementById('chapter-count-badge');
+      const currentChapterLabel = document.getElementById('current-chapter-label');
+
+      const heroChapterTitle = document.getElementById('hero-chapter-title');
+      const heroChapterSubtitle = document.getElementById('hero-chapter-subtitle');
+      const headerFileTag = document.getElementById('header-file-tag');
+
+      const chapterImage = document.getElementById('chapter-image');
+      const scanningState = document.getElementById('scanning-state');
+      const emptyRepoNotice = document.getElementById('empty-repo-notice');
+
+      const footerEndMarker = document.getElementById('footer-end-marker');
+      const footerThanksText = document.getElementById('footer-thanks-text');
+      const footerActionsGrid = document.getElementById('footer-actions-grid');
+      const prevChapterBtn = document.getElementById('prev-chapter-btn');
+      const prevChapterLabel = document.getElementById('prev-chapter-label');
+      const nextChapterBtn = document.getElementById('next-chapter-btn');
+      const nextChapterLabel = document.getElementById('next-chapter-label');
+
+      const widthToggleBtn = document.getElementById('width-toggle-btn');
+      const widthLabel = document.getElementById('width-label');
+      const bgToggleBtn = document.getElementById('bg-toggle-btn');
+      const zenToggleBtn = document.getElementById('zen-toggle-btn');
+      const likeBtn = document.getElementById('like-btn');
+      const likeHeart = document.getElementById('like-heart');
+      const likeCountEl = document.getElementById('like-count');
+      const statusToast = document.getElementById('status-toast');
+
+      // State
+      const MAX_CHAPTERS = 100;
+      const detectedChapters = new Map(); // chapterNumber -> { number, url, filename }
+      let activeChapter = 1;
+      let chapter1Resolved = false;
+      let lastScrollY = window.scrollY;
+      let toastTimeout = null;
+
+      // Read requested chapter from URL (?ch=2)
+      const urlParams = new URLSearchParams(window.location.search);
+      const requestedCh = parseInt(urlParams.get('ch'), 10);
+      if (!isNaN(requestedCh) && requestedCh >= 1 && requestedCh <= MAX_CHAPTERS) {
+        activeChapter = requestedCh;
+      }
+
+      // Helper: show clean editorial status message
+      function showToast(msg) {
+        statusToast.textContent = msg;
+        statusToast.classList.remove('opacity-0');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          statusToast.classList.add('opacity-0');
+        }, 2000);
+      }
+
+      // Smooth scroll to start of strip
+      window.scrollToReader = function () {
+        chapterDropdown.classList.add('hidden');
+        chapterChevron.classList.remove('rotate-180');
+        const target = document.getElementById('reader-section');
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth' });
+        }
+      };
+
+      // Probe a single image URL cleanly using native Image()
+      function probeImage(filename) {
+        return new Promise((resolve) => {
+          const encodedUrl = encodeURI(filename);
+          const img = new Image();
+          img.onload = () => resolve({ ok: true, url: encodedUrl, filename });
+          img.onerror = () => resolve({ ok: false, url: encodedUrl, filename });
+          img.src = encodedUrl;
+        });
+      }
+
+      // Probe Chapter 1: tries "lethal aventure.png" first, then "lethal aventure1.png" as fallback
+      async function detectChapter1() {
+        const primary = await probeImage('lethal aventure.png');
+        if (primary.ok) {
+          registerChapter(1, primary.url, primary.filename);
+          return true;
+        }
+        const fallback = await probeImage('lethal aventure1.png');
+        if (fallback.ok) {
+          registerChapter(1, fallback.url, fallback.filename);
+          return true;
+        }
+        return false;
+      }
+
+      // Register a confirmed chapter PNG and update UI immediately
+      function registerChapter(num, url, filename) {
+        detectedChapters.set(num, { number: num, url, filename });
+        renderChapterDropdown();
+        updateFooterNavigation();
+
+        // If this is the currently active chapter, display it immediately
+        if (num === activeChapter) {
+          renderActiveChapter(false);
+        }
+      }
+
+      // Render dropdown strictly with chapters actually found on GitHub Pages
+      function renderChapterDropdown() {
+        const sortedNums = Array.from(detectedChapters.keys()).sort((a, b) => a - b);
+
+        // If nothing detected yet, still display only Chapter 1 as current entry
+        const listToRender = sortedNums.length > 0 ? sortedNums : [1];
+        chapterCountBadge.textContent = String(listToRender.length).padStart(2, '0');
+
+        chapterListContainer.innerHTML = '';
+
+        listToRender.forEach((num) => {
+          const isCurrent = num === activeChapter;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `w-full text-left px-3 py-2.5 flex items-center justify-between transition-colors ${
+            isCurrent ? 'bg-white/[0.04]' : 'hover:bg-white/[0.03]'
+          }`;
+
+          const padded = String(num).padStart(2, '0');
+          btn.innerHTML = `
+            <div>
+              <div class="font-mono text-xs font-bold ${isCurrent ? 'text-paper' : 'text-neutral-300'}">CHAPTER ${num}</div>
+              <div class="font-mono text-[10px] text-ash">ÉPISODE ${padded}</div>
+            </div>
+            ${
+              isCurrent
+                ? '<span class="font-mono text-[10px] uppercase px-1.5 py-0.5 border border-vermilion/60 text-vermilion">Lecture</span>'
+                : '<span class="font-mono text-[10px] uppercase text-ash">Lire →</span>'
+            }
+          `;
+
+          btn.addEventListener('click', () => {
+            selectChapter(num, true);
+          });
+
+          chapterListContainer.appendChild(btn);
+        });
+      }
+
+      // Update Footer Previous / Next buttons strictly based on detected chapters
+      function updateFooterNavigation() {
+        const sortedNums = Array.from(detectedChapters.keys()).sort((a, b) => a - b);
+        const currentIndex = sortedNums.indexOf(activeChapter);
+
+        const prevNum = currentIndex > 0 ? sortedNums[currentIndex - 1] : null;
+        const nextNum = currentIndex !== -1 && currentIndex < sortedNums.length - 1 ? sortedNums[currentIndex + 1] : null;
+
+        // Previous chapter button
+        if (prevNum !== null) {
+          prevChapterBtn.classList.remove('hidden');
+          prevChapterBtn.classList.add('flex');
+          prevChapterLabel.textContent = `Chapter ${prevNum}`;
+          prevChapterBtn.onclick = () => selectChapter(prevNum, true);
+        } else {
+          prevChapterBtn.classList.add('hidden');
+          prevChapterBtn.classList.remove('flex');
+        }
+
+        // Next chapter button (only appears if next chapter PNG actually exists!)
+        if (nextNum !== null) {
+          nextChapterBtn.classList.remove('hidden');
+          nextChapterBtn.classList.add('flex');
+          nextChapterLabel.textContent = `Chapter ${nextNum}`;
+          nextChapterBtn.onclick = () => selectChapter(nextNum, true);
+          footerEndMarker.textContent = `FIN DU CHAPTER ${activeChapter}`;
+        } else {
+          nextChapterBtn.classList.add('hidden');
+          nextChapterBtn.classList.remove('flex');
+          footerEndMarker.textContent = `FIN DU CHAPTER ${activeChapter} — À SUIVRE`;
+        }
+
+        // Adjust footer grid columns cleanly
+        const visibleCount = 2 + (prevNum !== null ? 1 : 0) + (nextNum !== null ? 1 : 0);
+        footerActionsGrid.className = `grid grid-cols-1 ${
+          visibleCount >= 4 ? 'sm:grid-cols-4' : visibleCount === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+        } gap-3 border border-hairline p-3 bg-charcoal rounded-sm`;
+      }
+
+      // Render the selected chapter into the reader
+      function renderActiveChapter(shouldScrollTop) {
+        const padded = String(activeChapter).padStart(2, '0');
+        document.title = `LETHAL AVENTURE — Chapter ${activeChapter}`;
+        currentChapterLabel.textContent = `CHAPTER ${activeChapter}`;
+        heroChapterTitle.textContent = `CHAPTER ${activeChapter}`;
+        heroChapterSubtitle.textContent = `Lethal Aventure — Épisode ${padded}`;
+        headerFileTag.textContent = `ÉPISODE ${padded}`;
+        footerThanksText.textContent = `Merci d'avoir lu le Chapter ${activeChapter}.`;
+
+        const chapterData = detectedChapters.get(activeChapter);
+
+        if (chapterData) {
+          scanningState.classList.add('hidden');
+          emptyRepoNotice.classList.add('hidden');
+          chapterImage.src = chapterData.url;
+          chapterImage.alt = `Lethal Aventure — Chapter ${activeChapter}`;
+          chapterImage.classList.remove('hidden');
+        } else if (chapter1Resolved && detectedChapters.size === 0) {
+          // Repository has no PNGs at all
+          scanningState.classList.add('hidden');
+          chapterImage.classList.add('hidden');
+          emptyRepoNotice.classList.remove('hidden');
+        }
+
+        renderChapterDropdown();
+        updateFooterNavigation();
+        syncLikeStateForChapter(activeChapter);
+
+        if (shouldScrollTop) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }
+
+      // Switch chapter and update URL query string without reload
+      window.selectChapter = function (num, scrollTop = true) {
+        if (detectedChapters.size > 0 && !detectedChapters.has(num)) {
+          return;
+        }
+        activeChapter = num;
+        chapterDropdown.classList.add('hidden');
+        chapterChevron.classList.remove('rotate-180');
+
+        const url = new URL(window.location.href);
+        if (num === 1) {
+          url.searchParams.delete('ch');
+        } else {
+          url.searchParams.set('ch', String(num));
+        }
+        window.history.replaceState({}, '', url);
+
+        renderActiveChapter(scrollTop);
+      };
+
+      // Scan Chapters 2..100 in parallel waves so GitHub Pages isn't flooded and results appear rapidly
+      async function scanRemainingChapters() {
+        const WAVE_SIZE = 15;
+        for (let start = 2; start <= MAX_CHAPTERS; start += WAVE_SIZE) {
+          const batch = [];
+          for (let i = start; i < start + WAVE_SIZE && i <= MAX_CHAPTERS; i++) {
+            batch.push(
+              probeImage(`lethal aventure${i}.png`).then((res) => {
+                if (res.ok) {
+                  registerChapter(i, res.url, res.filename);
+                }
+              })
+            );
+          }
+          await Promise.all(batch);
+        }
+
+        // If user arrived via ?ch=X where X does not exist, fallback cleanly to Chapter 1
+        if (!detectedChapters.has(activeChapter)) {
+          activeChapter = detectedChapters.has(1) ? 1 : (Array.from(detectedChapters.keys()).sort((a, b) => a - b)[0] || 1);
+          const url = new URL(window.location.href);
+          url.searchParams.delete('ch');
+          window.history.replaceState({}, '', url);
+          renderActiveChapter(false);
+        }
+      }
+
+      // Boot sequence: resolve Chapter 1 immediately, then scan 2..100 in background
+      async function initReader() {
+        renderChapterDropdown();
+        const hasCh1 = await detectChapter1();
+        chapter1Resolved = true;
+
+        if (!hasCh1 && activeChapter === 1) {
+          renderActiveChapter(false);
+        }
+
+        await scanRemainingChapters();
+      }
+
+      // Scroll listener: progress bar + auto-hiding top bar
+      window.addEventListener('scroll', () => {
+        const currentScrollY = window.scrollY;
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        const progress = docHeight > 0 ? Math.min(100, Math.max(0, (currentScrollY / docHeight) * 100)) : 0;
+        progressBar.style.width = progress.toFixed(2) + '%';
+
+        // Hide header on scroll down after 120px, reveal immediately on scroll up
+        if (currentScrollY > 120 && currentScrollY > lastScrollY + 6) {
+          topNav.classList.add('nav-hidden');
+          chapterDropdown.classList.add('hidden');
+          chapterChevron.classList.remove('rotate-180');
+        } else if (currentScrollY < lastScrollY - 4 || currentScrollY <= 120) {
+          topNav.classList.remove('nav-hidden');
+        }
+
+        lastScrollY = currentScrollY;
+      }, { passive: true });
+
+      // Reveal top bar when moving mouse near top edge of viewport
+      document.addEventListener('mousemove', (e) => {
+        if (e.clientY <= 48 && !document.body.classList.contains('zen-mode')) {
+          topNav.classList.remove('nav-hidden');
+        }
+      }, { passive: true });
+
+      // Chapter dropdown toggle
+      chapterMenuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isHidden = chapterDropdown.classList.toggle('hidden');
+        chapterChevron.classList.toggle('rotate-180', !isHidden);
+        chapterMenuBtn.setAttribute('aria-expanded', String(!isHidden));
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!chapterDropdown.contains(e.target) && !chapterMenuBtn.contains(e.target)) {
+          chapterDropdown.classList.add('hidden');
+          chapterChevron.classList.remove('rotate-180');
+          chapterMenuBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      // Strip width presets: 720px -> 920px -> 100%
+      const widthModes = [
+        { value: '720px', label: '720PX' },
+        { value: '920px', label: '920PX' },
+        { value: '100%', label: 'PLEIN' }
+      ];
+      let widthIndex = 0;
+
+      function cycleWidth() {
+        widthIndex = (widthIndex + 1) % widthModes.length;
+        const mode = widthModes[widthIndex];
+        document.documentElement.style.setProperty('--strip-width', mode.value);
+        widthLabel.textContent = mode.label;
+        showToast('Largeur : ' + mode.label);
+      }
+
+      widthToggleBtn.addEventListener('click', cycleWidth);
+
+      // Background contrast toggle (#050505 Pitch Black <-> #0E0E10 Deep Paper)
+      let isCharcoal = false;
+      bgToggleBtn.addEventListener('click', () => {
+        isCharcoal = !isCharcoal;
+        const bg = isCharcoal ? '#0E0E10' : '#050505';
+        document.documentElement.style.setProperty('--bg-reader', bg);
+        topNav.style.backgroundColor = isCharcoal ? 'rgba(14, 14, 16, 0.96)' : 'rgba(5, 5, 5, 0.95)';
+        showToast(isCharcoal ? 'Fond : Papier sombre' : 'Fond : Noir encre');
+      });
+
+      // Zen reading mode toggle
+      window.toggleZenMode = function (forceState) {
+        const next = typeof forceState === 'boolean' ? forceState : !document.body.classList.contains('zen-mode');
+        document.body.classList.toggle('zen-mode', next);
+        chapterDropdown.classList.add('hidden');
+        chapterChevron.classList.remove('rotate-180');
+        showToast(next ? 'Mode Zen activé' : 'Interface restaurée');
+      };
+
+      zenToggleBtn.addEventListener('click', () => toggleZenMode());
+
+      // Keyboard shortcuts (F = Zen, W = Width, Escape = Exit Zen)
+      document.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+        if (e.key === 'f' || e.key === 'F') {
+          e.preventDefault();
+          toggleZenMode();
+        } else if (e.key === 'Escape' && document.body.classList.contains('zen-mode')) {
+          toggleZenMode(false);
+        } else if (e.key === 'w' || e.key === 'W') {
+          e.preventDefault();
+          cycleWidth();
+        }
+      });
+
+      // Per-chapter LocalStorage Like / Appreciation State
+      function syncLikeStateForChapter(chNum) {
+        const storageKey = `lethal_aventure_ch${chNum}_liked`;
+        const liked = localStorage.getItem(storageKey) === 'true';
+        const baseCount = Math.max(24, 128 - (chNum - 1) * 7);
+        const count = liked ? baseCount + 1 : baseCount;
+
+        likeCountEl.textContent = count;
+        if (liked) {
+          likeHeart.setAttribute('fill', '#D92B2B');
+          likeHeart.classList.remove('text-ash');
+          likeHeart.classList.add('text-vermilion');
+          likeBtn.classList.add('border-vermilion');
+        } else {
+          likeHeart.setAttribute('fill', 'none');
+          likeHeart.classList.add('text-ash');
+          likeHeart.classList.remove('text-vermilion');
+          likeBtn.classList.remove('border-vermilion');
+        }
+      }
+
+      likeBtn.addEventListener('click', () => {
+        const storageKey = `lethal_aventure_ch${activeChapter}_liked`;
+        const nextLiked = localStorage.getItem(storageKey) !== 'true';
+        localStorage.setItem(storageKey, String(nextLiked));
+        syncLikeStateForChapter(activeChapter);
+        showToast(nextLiked ? `Chapter ${activeChapter} soutenu` : 'Soutien retiré');
+      });
+
+      // Start reader initialization
+      initReader();
+    })();
+  </script>
+</body>
+</html>
