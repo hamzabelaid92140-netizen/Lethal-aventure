@@ -544,7 +544,75 @@
           </button>
         </div>
 
-        <!-- Subtle Keyboard Shortcuts Legend -->
+        <!-- Discord Account / Pseudo Bar (Online Identity for Comments) -->
+        <div id="discord-account-box" class="mt-4 border reader-border p-3 reader-surface rounded-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span id="discord-status-dot" class="w-2 h-2 rounded-full reader-muted border border-neutral-600 shrink-0"></span>
+            <div class="truncate">
+              <div class="font-mono text-[10px] uppercase tracking-widest reader-muted">COMPTE DISCORD</div>
+              <div id="discord-account-label" class="font-mono text-xs truncate">Non connecté — Connexion requise pour commenter</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              id="discord-open-btn"
+              type="button"
+              class="px-3 py-2 border reader-border hover:border-vermilion font-mono text-[11px] uppercase tracking-wider transition-colors rounded-sm cursor-pointer"
+            >
+              Connexion Discord
+            </button>
+            <button
+              id="discord-logout-btn"
+              type="button"
+              class="hidden px-2.5 py-2 border reader-border hover:border-vermilion font-mono text-[11px] uppercase tracking-wider reader-muted hover:text-current transition-colors rounded-sm cursor-pointer"
+            >
+              Déco
+            </button>
+          </div>
+        </div>
+
+        <!-- Chapter Comments Section (Visible to everyone) -->
+        <section id="comments-section" aria-label="Commentaires du chapitre" class="mt-8 border reader-border reader-surface rounded-sm p-4 sm:p-6">
+          <div class="flex items-center justify-between gap-3 pb-4 border-b reader-border">
+            <div>
+              <h3 class="font-mono text-xs uppercase tracking-[0.2em] text-vermilion">COMMENTAIRES</h3>
+              <p id="comments-chapter-subtitle" class="font-mono text-[11px] reader-muted mt-0.5">Réactions publiques — Chapter 1</p>
+            </div>
+            <span id="comments-count-badge" class="font-mono text-xs reader-muted">0</span>
+          </div>
+
+          <form id="comment-form" class="mt-4 space-y-3">
+            <div id="comment-author-row" class="flex items-center justify-between gap-2 font-mono text-[11px] reader-muted">
+              <span>Posté en tant que : <strong id="comment-current-user" class="text-vermilion">Compte Discord requis</strong></span>
+              <span id="online-sync-status" class="text-[10px] uppercase tracking-wider">EN LIGNE</span>
+            </div>
+            <textarea
+              id="comment-input"
+              rows="3"
+              maxlength="600"
+              placeholder="Écrire un commentaire sous ce chapitre…"
+              class="w-full px-3 py-2.5 bg-transparent border reader-border focus:border-vermilion focus:outline-none text-sm rounded-sm resize-y"
+            ></textarea>
+            <div class="flex items-center justify-between gap-3">
+              <span id="comment-error-msg" class="font-mono text-[11px] text-vermilion hidden"></span>
+              <button
+                id="comment-submit-btn"
+                type="submit"
+                class="ml-auto inline-flex items-center gap-2 px-4 py-2 bg-vermilion text-white hover:opacity-90 font-mono text-xs font-bold uppercase tracking-wider transition-opacity rounded-sm cursor-pointer"
+              >
+                <span>Publier</span>
+              </button>
+            </div>
+          </form>
+
+          <div id="comments-list" class="mt-6 divide-y divide-[var(--border-hairline)] border-t reader-border">
+            <p id="comments-empty-msg" class="py-6 text-center font-mono text-xs reader-muted">
+              Aucun commentaire pour ce chapitre pour le moment.
+            </p>
+          </div>
+        </section>
+
+                <!-- Subtle Keyboard Shortcuts Legend -->
         <div class="mt-10 pt-6 border-t reader-border flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-[11px] reader-muted">
           <span>© LETHAL AVENTURE — TOUS DROITS RÉSERVÉS</span>
           <div class="flex items-center gap-4">
@@ -557,7 +625,85 @@
     </footer>
   </main>
 
-  <!-- Subtle Toast Notification (replaces alert) -->
+  <!-- Discord Account Connection Modal -->
+  <div
+    id="discord-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4"
+    style="background-color: rgba(0, 0, 0, 0.78);"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="discord-modal-title"
+  >
+    <div class="w-full max-w-md reader-surface border reader-border shadow-2xl rounded-sm p-5 sm:p-6">
+      <div class="flex items-center justify-between gap-3 pb-3 border-b reader-border">
+        <div>
+          <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-vermilion">IDENTITÉ DISCORD</p>
+          <h2 id="discord-modal-title" class="font-display font-extrabold text-xl uppercase tracking-tight mt-0.5">
+            Compte Discord
+          </h2>
+        </div>
+        <button
+          id="discord-modal-close"
+          type="button"
+          class="px-2 py-1 border reader-border hover:border-vermilion font-mono text-xs uppercase rounded-sm cursor-pointer"
+        >
+          ESC
+        </button>
+      </div>
+
+      <p class="text-xs reader-muted mt-3 leading-relaxed">
+        Associez votre identifiant ou pseudo Discord pour afficher votre nom public sous les chapitres.
+      </p>
+
+      <form id="discord-auth-form" class="mt-4 space-y-3">
+        <div>
+          <label for="discord-username-input" class="block font-mono text-[11px] uppercase tracking-wider reader-muted mb-1">
+            Pseudo Discord
+          </label>
+          <input
+            id="discord-username-input"
+            type="text"
+            required
+            maxlength="32"
+            placeholder="ex: pseudo_discord"
+            class="w-full px-3 py-2 bg-transparent border reader-border focus:border-vermilion focus:outline-none font-mono text-xs rounded-sm"
+          />
+        </div>
+
+        <div>
+          <label for="discord-id-input" class="block font-mono text-[11px] uppercase tracking-wider reader-muted mb-1">
+            ID Discord (optionnel)
+          </label>
+          <input
+            id="discord-id-input"
+            type="text"
+            maxlength="24"
+            pattern="[0-9]*"
+            placeholder="ex: 123456789012345678"
+            class="w-full px-3 py-2 bg-transparent border reader-border focus:border-vermilion focus:outline-none font-mono text-xs rounded-sm"
+          />
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button
+            id="discord-cancel-btn"
+            type="button"
+            class="px-3.5 py-2 border reader-border hover:border-vermilion font-mono text-xs uppercase tracking-wider rounded-sm cursor-pointer"
+          >
+            Annuler
+          </button>
+          <button
+            type="submit"
+            class="px-4 py-2 bg-vermilion text-white hover:opacity-90 font-mono text-xs font-bold uppercase tracking-wider rounded-sm cursor-pointer"
+          >
+            Valider le compte
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+    <!-- Subtle Toast Notification (replaces alert) -->
   <div
     id="status-toast"
     class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 reader-surface border reader-border shadow-xl font-mono text-xs opacity-0 pointer-events-none transition-opacity duration-200 rounded-sm"
@@ -647,6 +793,14 @@
       const requestedCh = parseInt(urlParams.get('ch'), 10);
       if (!isNaN(requestedCh) && requestedCh >= 1 && requestedCh <= MAX_CHAPTERS) {
         activeChapter = requestedCh;
+        const padInit = String(activeChapter).padStart(2, '0');
+        document.title = `LETHAL AVENTURE — Chapter ${activeChapter}`;
+        currentChapterLabel.textContent = `CHAPTER ${activeChapter}`;
+        heroChapterTitle.textContent = `CHAPTER ${activeChapter}`;
+        heroChapterSubtitle.textContent = `Lethal Aventure — Épisode ${padInit}`;
+        headerFileTag.textContent = `ÉPISODE ${padInit}`;
+        footerThanksText.textContent = `Merci d'avoir lu le Chapter ${activeChapter}.`;
+        footerEndMarker.textContent = `FIN DU CHAPTER ${activeChapter} — À SUIVRE`;
       }
 
       // Safe localStorage helpers
@@ -747,31 +901,354 @@
         }
       }
 
-      // 4) LIKE / SOUTENIR persistence per chapter (starts at 0, immediate click response)
-      function loadAllLikes() {
+      // Online shared state (Likes & Comments visible to everyone + Discord account)
+      const ONLINE_ENDPOINT = (typeof window.LETHAL_ONLINE_API === 'string' && window.LETHAL_ONLINE_API.trim())
+        ? window.LETHAL_ONLINE_API.trim().replace(/\/+$/, '')
+        : '';
+
+      const SHARED_KEYS = {
+        discordUser: 'lethal_aventure_discord_user_v1',
+        sharedLikes: 'lethal_aventure_shared_likes_v1',
+        sharedComments: 'lethal_aventure_shared_comments_v1'
+      };
+
+      const discordOpenBtn = document.getElementById('discord-open-btn');
+      const discordLogoutBtn = document.getElementById('discord-logout-btn');
+      const discordAccountLabel = document.getElementById('discord-account-label');
+      const discordStatusDot = document.getElementById('discord-status-dot');
+      const discordModal = document.getElementById('discord-modal');
+      const discordModalClose = document.getElementById('discord-modal-close');
+      const discordCancelBtn = document.getElementById('discord-cancel-btn');
+      const discordAuthForm = document.getElementById('discord-auth-form');
+      const discordUsernameInput = document.getElementById('discord-username-input');
+      const discordIdInput = document.getElementById('discord-id-input');
+
+      const commentsSection = document.getElementById('comments-section');
+      const commentsChapterSubtitle = document.getElementById('comments-chapter-subtitle');
+      const commentsCountBadge = document.getElementById('comments-count-badge');
+      const commentForm = document.getElementById('comment-form');
+      const commentCurrentUser = document.getElementById('comment-current-user');
+      const onlineSyncStatus = document.getElementById('online-sync-status');
+      const commentInput = document.getElementById('comment-input');
+      const commentErrorMsg = document.getElementById('comment-error-msg');
+      const commentsList = document.getElementById('comments-list');
+      const commentsEmptyMsg = document.getElementById('comments-empty-msg');
+
+      const broadcastChannel = ('BroadcastChannel' in window)
+        ? new BroadcastChannel('lethal_aventure_online_sync')
+        : null;
+
+      let sharedLikesCache = {};
+      let sharedCommentsCache = {};
+
+      function getDiscordUser() {
         try {
-          const raw = safeGetItem(STORAGE_KEYS.likes);
-          if (!raw) return {};
+          const raw = safeGetItem(SHARED_KEYS.discordUser);
+          if (!raw) return null;
           const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.username === 'string' && parsed.username.trim()) {
+            return {
+              username: parsed.username.trim(),
+              discordId: typeof parsed.discordId === 'string' ? parsed.discordId.trim() : ''
+            };
+          }
+          return null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function setDiscordUser(userObj) {
+        if (!userObj) {
+          try { window.localStorage.removeItem(SHARED_KEYS.discordUser); } catch (_) {}
+        } else {
+          safeSetItem(SHARED_KEYS.discordUser, JSON.stringify(userObj));
+        }
+        renderDiscordAccountUI();
+      }
+
+      function renderDiscordAccountUI() {
+        const user = getDiscordUser();
+        if (user) {
+          const idTag = user.discordId ? ` #${user.discordId.slice(-4)}` : '';
+          discordAccountLabel.textContent = `${user.username}${idTag} (Discord)`;
+          discordStatusDot.classList.remove('reader-muted');
+          discordStatusDot.style.backgroundColor = '#D92B2B';
+          discordStatusDot.style.borderColor = '#D92B2B';
+          discordOpenBtn.textContent = 'Changer';
+          discordLogoutBtn.classList.remove('hidden');
+          commentCurrentUser.textContent = user.username;
+        } else {
+          discordAccountLabel.textContent = 'Non connecté — Connexion requise pour commenter';
+          discordStatusDot.classList.add('reader-muted');
+          discordStatusDot.style.backgroundColor = 'transparent';
+          discordStatusDot.style.borderColor = '';
+          discordOpenBtn.textContent = 'Connexion Discord';
+          discordLogoutBtn.classList.add('hidden');
+          commentCurrentUser.textContent = 'Compte Discord requis';
+        }
+      }
+
+      function openDiscordModal() {
+        const current = getDiscordUser();
+        discordUsernameInput.value = current ? current.username : '';
+        discordIdInput.value = current ? current.discordId : '';
+        discordModal.classList.remove('hidden');
+        setTimeout(() => discordUsernameInput.focus(), 20);
+      }
+
+      function closeDiscordModal() {
+        discordModal.classList.add('hidden');
+      }
+
+      discordOpenBtn.addEventListener('click', openDiscordModal);
+      discordModalClose.addEventListener('click', closeDiscordModal);
+      discordCancelBtn.addEventListener('click', closeDiscordModal);
+      discordModal.addEventListener('click', (e) => {
+        if (e.target === discordModal) closeDiscordModal();
+      });
+
+      discordLogoutBtn.addEventListener('click', () => {
+        setDiscordUser(null);
+        showToast('Compte Discord déconnecté');
+      });
+
+      discordAuthForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const username = discordUsernameInput.value.trim().replace(/^@+/, '');
+        const discordId = discordIdInput.value.trim().replace(/\D+/g, '');
+        if (!username) return;
+        setDiscordUser({ username, discordId });
+        closeDiscordModal();
+        showToast(`Connecté en tant que ${username}`);
+      });
+
+      function readLocalSharedLikes() {
+        try {
+          const raw = safeGetItem(SHARED_KEYS.sharedLikes);
+          const parsed = raw ? JSON.parse(raw) : {};
           return parsed && typeof parsed === 'object' ? parsed : {};
         } catch (_) {
           return {};
         }
       }
 
-      function saveAllLikes(data) {
-        safeSetItem(STORAGE_KEYS.likes, JSON.stringify(data));
+      function writeLocalSharedLikes(obj) {
+        safeSetItem(SHARED_KEYS.sharedLikes, JSON.stringify(obj));
+      }
+
+      function readLocalSharedComments() {
+        try {
+          const raw = safeGetItem(SHARED_KEYS.sharedComments);
+          const parsed = raw ? JSON.parse(raw) : {};
+          return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function writeLocalSharedComments(obj) {
+        safeSetItem(SHARED_KEYS.sharedComments, JSON.stringify(obj));
+      }
+
+      async function syncOnlineState() {
+        sharedLikesCache = readLocalSharedLikes();
+        sharedCommentsCache = readLocalSharedComments();
+
+        if (!ONLINE_ENDPOINT) {
+          onlineSyncStatus.textContent = 'PARTAGÉ LOCAL';
+          renderLikeState();
+          renderCommentsList();
+          return;
+        }
+
+        try {
+          const res = await fetch(`${ONLINE_ENDPOINT}/state?chapter=${encodeURIComponent(String(activeChapter))}`, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' }
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (data && typeof data.likes === 'object' && data.likes !== null) {
+            sharedLikesCache = Object.assign({}, sharedLikesCache, data.likes);
+            writeLocalSharedLikes(sharedLikesCache);
+          }
+          if (data && typeof data.comments === 'object' && data.comments !== null) {
+            sharedCommentsCache = Object.assign({}, sharedCommentsCache, data.comments);
+            writeLocalSharedComments(sharedCommentsCache);
+          }
+          onlineSyncStatus.textContent = 'EN LIGNE';
+        } catch (_) {
+          onlineSyncStatus.textContent = 'HORS LIGNE (CACHE)';
+        }
+
+        renderLikeState();
+        renderCommentsList();
+      }
+
+      function formatCommentDate(ts) {
+        try {
+          return new Intl.DateTimeFormat('fr-FR', {
+            day: '2-digit',
+            month: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+          }).format(new Date(ts));
+        } catch (_) {
+          return '';
+        }
+      }
+
+      function renderCommentsList() {
+        commentsChapterSubtitle.textContent = `Réactions publiques — Chapter ${activeChapter}`;
+        const list = Array.isArray(sharedCommentsCache[String(activeChapter)])
+          ? sharedCommentsCache[String(activeChapter)]
+          : [];
+        commentsCountBadge.textContent = String(list.length);
+
+        Array.from(commentsList.querySelectorAll('.comment-item')).forEach((el) => el.remove());
+
+        if (list.length === 0) {
+          commentsEmptyMsg.classList.remove('hidden');
+          return;
+        }
+
+        commentsEmptyMsg.classList.add('hidden');
+
+        list.forEach((item) => {
+          const row = document.createElement('article');
+          row.className = 'comment-item py-4 space-y-1.5';
+
+          const meta = document.createElement('div');
+          meta.className = 'flex items-center justify-between gap-2 font-mono text-[11px]';
+
+          const authorSpan = document.createElement('span');
+          authorSpan.className = 'font-bold text-vermilion';
+          authorSpan.textContent = item.author || 'Discord';
+
+          const timeSpan = document.createElement('span');
+          timeSpan.className = 'reader-muted';
+          timeSpan.textContent = item.createdAt ? formatCommentDate(item.createdAt) : '';
+
+          meta.appendChild(authorSpan);
+          meta.appendChild(timeSpan);
+
+          const bodyP = document.createElement('p');
+          bodyP.className = 'text-sm leading-relaxed break-words';
+          bodyP.textContent = item.text || '';
+
+          row.appendChild(meta);
+          row.appendChild(bodyP);
+          commentsList.appendChild(row);
+        });
+      }
+
+      commentForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        commentErrorMsg.classList.add('hidden');
+        commentErrorMsg.textContent = '';
+
+        const user = getDiscordUser();
+        if (!user) {
+          commentErrorMsg.textContent = 'Connectez votre compte Discord pour publier.';
+          commentErrorMsg.classList.remove('hidden');
+          openDiscordModal();
+          return;
+        }
+
+        const text = commentInput.value.trim();
+        if (!text) {
+          commentErrorMsg.textContent = 'Le commentaire ne peut pas être vide.';
+          commentErrorMsg.classList.remove('hidden');
+          return;
+        }
+
+        const key = String(activeChapter);
+        const existing = Array.isArray(sharedCommentsCache[key]) ? sharedCommentsCache[key].slice() : [];
+        const newComment = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          author: user.username,
+          discordId: user.discordId || '',
+          text,
+          createdAt: Date.now()
+        };
+
+        existing.unshift(newComment);
+        sharedCommentsCache[key] = existing;
+        writeLocalSharedComments(sharedCommentsCache);
+        commentInput.value = '';
+        renderCommentsList();
+
+        if (broadcastChannel) {
+          broadcastChannel.postMessage({ type: 'comments_updated', chapter: activeChapter, comments: existing });
+        }
+
+        if (ONLINE_ENDPOINT) {
+          try {
+            await fetch(`${ONLINE_ENDPOINT}/comments`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ chapter: activeChapter, comment: newComment })
+            });
+          } catch (_) {
+            onlineSyncStatus.textContent = 'HORS LIGNE (CACHE)';
+          }
+        }
+
+        showToast('Commentaire publié');
+      });
+
+      if (broadcastChannel) {
+        broadcastChannel.addEventListener('message', (event) => {
+          const msg = event.data;
+          if (!msg || typeof msg !== 'object') return;
+          if (msg.type === 'likes_updated' && msg.chapter !== undefined) {
+            sharedLikesCache[String(msg.chapter)] = Number(msg.count) || 0;
+            writeLocalSharedLikes(sharedLikesCache);
+            if (Number(msg.chapter) === activeChapter) renderLikeState();
+          } else if (msg.type === 'comments_updated' && msg.chapter !== undefined) {
+            sharedCommentsCache[String(msg.chapter)] = Array.isArray(msg.comments) ? msg.comments : [];
+            writeLocalSharedComments(sharedCommentsCache);
+            if (Number(msg.chapter) === activeChapter) renderCommentsList();
+          }
+        });
+      }
+
+      window.addEventListener('storage', (e) => {
+        if (e.key === SHARED_KEYS.sharedLikes) {
+          sharedLikesCache = readLocalSharedLikes();
+          renderLikeState();
+        } else if (e.key === SHARED_KEYS.sharedComments) {
+          sharedCommentsCache = readLocalSharedComments();
+          renderCommentsList();
+        } else if (e.key === SHARED_KEYS.discordUser) {
+          renderDiscordAccountUI();
+        }
+      });
+
+      // 4) LIKE / SOUTENIR global per chapter (visible to everyone)
+      function getUserLikedMap() {
+        try {
+          const raw = safeGetItem(STORAGE_KEYS.likes);
+          const parsed = raw ? JSON.parse(raw) : {};
+          return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function saveUserLikedMap(map) {
+        safeSetItem(STORAGE_KEYS.likes, JSON.stringify(map));
       }
 
       function getChapterLikeState(chNum) {
-        const all = loadAllLikes();
-        const entry = all[String(chNum)];
-        if (!entry || typeof entry !== 'object') {
-          return { count: 0, liked: false };
-        }
+        const key = String(chNum);
+        const sharedCount = Math.max(0, Number(sharedLikesCache[key]) || 0);
+        const userMap = getUserLikedMap();
+        const liked = Boolean(userMap[key]);
         return {
-          count: Math.max(0, Number(entry.count) || 0),
-          liked: Boolean(entry.liked)
+          count: Math.max(sharedCount, liked ? 1 : 0),
+          liked
         };
       }
 
@@ -792,22 +1269,48 @@
         }
       }
 
-      likeBtn.addEventListener('click', () => {
+      likeBtn.addEventListener('click', async () => {
         try {
-          const all = loadAllLikes();
           const key = String(activeChapter);
-          const current = all[key] && typeof all[key] === 'object'
-            ? { count: Math.max(0, Number(all[key].count) || 0), liked: Boolean(all[key].liked) }
-            : { count: 0, liked: false };
+          const userMap = getUserLikedMap();
+          const prevLiked = Boolean(userMap[key]);
+          const currentCount = Math.max(0, Number(sharedLikesCache[key]) || (prevLiked ? 1 : 0));
 
-          const nextLiked = !current.liked;
+          const nextLiked = !prevLiked;
           const nextCount = nextLiked
-            ? current.count + 1
-            : Math.max(0, current.count - 1);
+            ? currentCount + 1
+            : Math.max(0, currentCount - 1);
 
-          all[key] = { count: nextCount, liked: nextLiked };
-          saveAllLikes(all);
+          userMap[key] = nextLiked;
+          saveUserLikedMap(userMap);
+
+          sharedLikesCache[key] = nextCount;
+          writeLocalSharedLikes(sharedLikesCache);
           renderLikeState();
+
+          if (broadcastChannel) {
+            broadcastChannel.postMessage({ type: 'likes_updated', chapter: activeChapter, count: nextCount });
+          }
+
+          if (ONLINE_ENDPOINT) {
+            try {
+              const res = await fetch(`${ONLINE_ENDPOINT}/likes`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ chapter: activeChapter, delta: nextLiked ? 1 : -1, count: nextCount })
+              });
+              if (res.ok) {
+                const updated = await res.json();
+                if (updated && typeof updated.count === 'number') {
+                  sharedLikesCache[key] = Math.max(0, updated.count);
+                  writeLocalSharedLikes(sharedLikesCache);
+                  renderLikeState();
+                }
+              }
+            } catch (_) {
+              onlineSyncStatus.textContent = 'HORS LIGNE (CACHE)';
+            }
+          }
 
           showToast(nextLiked ? `Chapter ${activeChapter} soutenu` : 'Soutien retiré');
         } catch (err) {
@@ -977,6 +1480,8 @@
         renderChapterDropdown();
         updateFooterNavigation();
         renderLikeState();
+        renderCommentsList();
+        syncOnlineState();
 
         if (shouldScrollTop) {
           window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1009,6 +1514,11 @@
           emptyRepoNotice.classList.add('hidden');
           chapterImage.classList.add('hidden');
           scanningState.classList.remove('hidden');
+          currentChapterLabel.textContent = `CHAPTER ${activeChapter}`;
+          heroChapterTitle.textContent = `CHAPTER ${activeChapter}`;
+          const padScan = String(activeChapter).padStart(2, '0');
+          heroChapterSubtitle.textContent = `Lethal Aventure — Épisode ${padScan}`;
+          headerFileTag.textContent = `ÉPISODE ${padScan}`;
         }
 
         try {
@@ -1193,8 +1703,12 @@
         if (e.key === 'f' || e.key === 'F') {
           e.preventDefault();
           toggleZenMode();
-        } else if (e.key === 'Escape' && document.body.classList.contains('zen-mode')) {
-          toggleZenMode(false);
+        } else if (e.key === 'Escape') {
+          if (!discordModal.classList.contains('hidden')) {
+            closeDiscordModal();
+          } else if (document.body.classList.contains('zen-mode')) {
+            toggleZenMode(false);
+          }
         } else if (e.key === 'w' || e.key === 'W') {
           e.preventDefault();
           cycleWidth();
@@ -1204,8 +1718,13 @@
       // Boot sequence
       applyTheme(safeGetItem(STORAGE_KEYS.theme) || 'noir', false);
       applyQuality(safeGetItem(STORAGE_KEYS.quality) || 'haute', false);
+      renderDiscordAccountUI();
+      sharedLikesCache = readLocalSharedLikes();
+      sharedCommentsCache = readLocalSharedComments();
       renderChapterDropdown();
       renderLikeState();
+      renderCommentsList();
+      syncOnlineState();
       runChapterScan();
     })();
   </script>
